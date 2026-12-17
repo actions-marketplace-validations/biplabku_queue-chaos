@@ -33,3 +33,8 @@ experiments/mutants/work-pgboss/
 /[0-9]*.[0-9]*-*/
 build/
 .DS_Store
+confirm/
+results-*.log
+results-*.log.stop
+repros/*/node_modules
+repros/*/REPLY-DRAFT.md
