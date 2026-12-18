@@ -1,0 +1,54 @@
+smoke-fix,boot,+360,60,"-e SQ_DBTIME=1",finished=4,failed=0,ends=4,prune_msgs=0
+smoke-bug,boot,+360,60,"",finished=0,failed=4,ends=0,prune_msgs=5
+bug1,boot,+360,60,"",finished=0,failed=4,ends=0,prune_msgs=5
+ctrl1,boot,+0,60,"",finished=4,failed=0,ends=4,prune_msgs=0
+bug2,boot,+360,60,"",finished=0,failed=4,ends=0,prune_msgs=5
+ctrl2,boot,+0,60,"",finished=4,failed=0,ends=4,prune_msgs=0
+bug3,boot,+360,60,"",finished=0,failed=4,ends=0,prune_msgs=5
+ctrl3,boot,+0,60,"",finished=4,failed=0,ends=4,prune_msgs=0
+bug4,boot,+360,60,"",finished=0,failed=4,ends=0,prune_msgs=5
+ctrl4,boot,+0,60,"",finished=4,failed=0,ends=4,prune_msgs=0
+bug5,boot,+360,60,"",finished=0,failed=4,ends=0,prune_msgs=5
+ctrl5,boot,+0,60,"",finished=4,failed=0,ends=4,prune_msgs=0
+ctrl6,boot,+0,60,"",finished=4,failed=0,ends=4,prune_msgs=0
+bug6,boot,+360,60,"",finished=0,failed=4,ends=0,prune_msgs=5
+bug7,boot,+360,60,"",finished=0,failed=4,ends=0,prune_msgs=5
+ctrl7,boot,+0,60,"",finished=4,failed=0,ends=4,prune_msgs=0
+bug8,boot,+360,60,"",finished=0,failed=4,ends=0,prune_msgs=5
+ctrl8,boot,+0,60,"",finished=4,failed=0,ends=4,prune_msgs=0
+bug9,boot,+360,60,"",finished=0,failed=4,ends=0,prune_msgs=5
+ctrl9,boot,+0,60,"",finished=4,failed=0,ends=4,prune_msgs=0
+bug10,boot,+360,60,"",finished=0,failed=4,ends=0,prune_msgs=5
+ctrl10,boot,+0,60,"",finished=4,failed=0,ends=4,prune_msgs=0
+sw240-1,boot,+240,60,"",finished=4,failed=0,ends=4,prune_msgs=0
+sw240-2,boot,+240,60,"",finished=4,failed=0,ends=4,prune_msgs=0
+sw240-3,boot,+240,60,"",finished=4,failed=0,ends=4,prune_msgs=0
+sw260-1,boot,+260,60,"",finished=4,failed=0,ends=4,prune_msgs=0
+sw260-2,boot,+260,60,"",finished=4,failed=0,ends=4,prune_msgs=0
+sw260-3,boot,+260,60,"",finished=4,failed=0,ends=4,prune_msgs=0
+sw280-1,boot,+280,60,"",finished=4,failed=0,ends=4,prune_msgs=0
+sw280-2,boot,+280,60,"",finished=4,failed=0,ends=4,prune_msgs=0
+sw280-3,boot,+280,60,"",finished=4,failed=0,ends=4,prune_msgs=0
+sw300-1,boot,+300,60,"",finished=0,failed=4,ends=0,prune_msgs=5
+sw300-2,boot,+300,60,"",finished=0,failed=4,ends=0,prune_msgs=5
+sw300-3,boot,+300,60,"",finished=0,failed=4,ends=0,prune_msgs=5
+sw320-1,boot,+320,60,"",finished=0,failed=4,ends=0,prune_msgs=5
+sw320-2,boot,+320,60,"",finished=0,failed=4,ends=0,prune_msgs=5
+sw320-3,boot,+320,60,"",finished=0,failed=4,ends=0,prune_msgs=5
+sw340-1,boot,+340,60,"",finished=0,failed=4,ends=0,prune_msgs=5
+sw340-2,boot,+340,60,"",finished=0,failed=4,ends=0,prune_msgs=5
+sw340-3,boot,+340,60,"",finished=0,failed=4,ends=0,prune_msgs=5
+low90-1,boot,+90,60,"-e SQ_ALIVE=60 -e SQ_HB=20",finished=0,failed=4,ends=0,prune_msgs=5
+low90-2,boot,+90,60,"-e SQ_ALIVE=60 -e SQ_HB=20",finished=0,failed=4,ends=0,prune_msgs=5
+low90-3,boot,+90,60,"-e SQ_ALIVE=60 -e SQ_HB=20",finished=0,failed=4,ends=0,prune_msgs=5
+low40-1,boot,+40,60,"-e SQ_ALIVE=60 -e SQ_HB=20",finished=4,failed=0,ends=4,prune_msgs=0
+low40-2,boot,+40,60,"-e SQ_ALIVE=60 -e SQ_HB=20",finished=4,failed=0,ends=4,prune_msgs=0
+lowctrl,boot,+0,60,"-e SQ_ALIVE=60 -e SQ_HB=20",finished=4,failed=0,ends=4,prune_msgs=0
+fix1,boot,+360,60,"-e SQ_DBTIME=1",finished=4,failed=0,ends=4,prune_msgs=0
+fix2,boot,+360,60,"-e SQ_DBTIME=1",finished=4,failed=0,ends=4,prune_msgs=0
+fix3,boot,+360,60,"-e SQ_DBTIME=1",finished=4,failed=0,ends=4,prune_msgs=0
+st2-ctrl1,steady,+0,400,"",finished=4,failed=0,ends=4,prune_msgs=0
+st2-bug2,steady,+360,400,"",finished=0,failed=4,ends=0,prune_msgs=5
+st2-bug1,steady,+360,400,"",finished=0,failed=4,ends=0,prune_msgs=5
+st2-bug3,steady,+360,400,"",finished=0,failed=4,ends=0,prune_msgs=5
+st2-fix1,steady,+360,400,"-e SQ_DBTIME=1",finished=4,failed=0,ends=4,prune_msgs=0

@@ -514,3 +514,47 @@ grace 1 s, seed 1), on biplabku/queue-chaos-demo: defaults (`task_acks_late=Fals
 (run 47689310870); with `task_acks_late=True` and `task_reject_on_worker_lost=True`, 0 of 100 (fix-acks branch).
 Mechanism: tasks still running when the grace period expires get SIGKILL; under early ack they were already acked.
 One seed per config; the same mechanism as the kill result of 2026-11-25. Not a Celery bug: documented ack semantics.
+
+## 2026-12-17: clock skew, solid_queue 1.7.2 (defaults: alive_threshold 300 s, heartbeat 60 s); experiments/clock-skew-solid-queue
+Two "hosts" (containers) running the same bin/jobs-style supervisor against one Postgres 16; host A (true clock) runs 4 x 60 s
+jobs; host B starts with libfaketime offset. B's supervisor prunes at boot (run_now) using its own clock vs A's heartbeat
+(written with A's clock).
+| B offset | trials | A's in-flight jobs | END logged |
+|---|---|---|---|
+| +360 s | 3 | 4/4 marked failed (ProcessPrunedError), 0 finished, each trial | 0/12 |
+| +320 s | 1 | 4/4 failed | 0/4 |
+| +280 s | 1 | 4/4 finished | 4/4 |
+| +0 (control) | 2 | 4/4 finished | 8/8 |
+Sequence: B prunes A's live worker + dispatcher -> fails claimed jobs -> ~50 s later A's worker sees its record gone, shuts down
+(5 s shutdown timeout kills the jobs mid-run) -> supervisor replaces it; jobs stay failed (not retried; retry_on not involved).
+Not a duplicate: #422 (rosa: failing is for genuinely dead workers), #837 (claims after prune), #724 (recurring wall-clock race, fixed).
+Status: unreported (2026-12-17).
+
+## 2026-12-17: clock skew, asynq v0.26.0 (+ master b40eda4); experiments/clock-skew-asynq
+Two servers (Concurrency 4) on one Redis 7; A true clock runs 4 x 150 s tasks; B starts 5 s later with wall clock +SKEW.
+Go ignores libfaketime, so B's clock is shifted by a patched time.Now() (QC_SKEW) in the Go toolchain image; disclosed.
+| B skew | trials | tasks re-run while still running | max starts per task | total starts (4 tasks) |
+|---|---|---|---|---|
+| 0 (control) | 5 + 1 master | 0/24 | 1 | 4 each |
+| +45 s | 3 | 0/12 | 1 | 4 each |
+| +75 s | 3 | 12/12 | 3-4 | 12-15 |
+| +90 s | 5 + 2 master | 28/28 | 3-4 | 12-14 |
+Mechanism (code + logs): lease expiry written with the holder's clock (rdb.go:365,1470), recoverer cutoff from its own
+clock minus 30 s (recoverer.go:91) -> skew > ~60 s reclaims live tasks. Loop: the original holder's heartbeat ExtendLease
+uses ZADD XX without GT (rdb.go:1475-1477, TODO in code) and overwrites the new holder's later expiry with an earlier one ->
+recovered again next tick. Completion then fails: "Could not remove task ... from active: NOT FOUND".
+Status: unreported. Mac sleep check: 0 sleep/wake events 16:40-17:05.
+### solid_queue full matrix (2026-12-17 16:11-17:12, 0 sleep/wake events); results/summary.csv
+| scenario | B offset | trials | jobs failed | A ENDs |
+|---|---|---|---|---|
+| boot, defaults | 0 | 10 | 0/40 | 40/40 |
+| boot, defaults | +240/+260/+280 s | 3 each | 0/12 each | 12/12 each |
+| boot, defaults | +300/+320/+340 s | 3 each | 12/12 each | 0 |
+| boot, defaults | +360 s | 10 | 40/40 | 0 |
+| boot, alive 60 s / hb 20 s | +40 s / +90 s / 0 | 2 / 3 / 1 | 0/8 / 12/12 / 0/4 | 8 / 0 / 4 |
+| steady (B up first, serves other queue; periodic prune) | +360 s / 0 | 3 / 1 | 12/12 / 0/4 | 0 / 4 |
+| DB-clock fix prototype (SQ_DBTIME) | +360 s boot / steady | 3 / 1 | 0/12 / 0/4 | 12 / 4 |
+Steady v1 (5 trials) invalid: B served the same queue and ran the jobs itself; moved to results/steady-v1-invalid/.
+### asynq GT-fix prototype (ExtendLease ZADD XX GT; 2026-12-17 17:12-17:17, 0 sleep/wake)
++90 s x3: max 2 starts per task (8 starts / 4 tasks each trial) vs 3-4 (12-15) unpatched; control 1 start each.
+GT stops the repeat loop; one concurrent duplicate per task remains (needs a single clock, e.g. Redis TIME, for full fix).
