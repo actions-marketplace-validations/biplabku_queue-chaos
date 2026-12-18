@@ -577,3 +577,11 @@ Reading: unacked messages come back only after visibility_timeout, so with the d
 not lost. Not a Celery bug (documented). Tool fix: the old advice ("sweep ~100 s whatever visibility_timeout is")
 was wrong for this case; qadvice now splits on visibility_timeout (<=300 s: drain hint; unset/long: set it).
 Data: `data/celery-unset-vt-2026-12-18.tar.gz`. Action itself: install, run, JSON + JUnit, exit code all work.
+
+## 2026-12-18: Oban 2.24.2 disk-full concurrency explained (seeds20 X^b cell)
+Seeds20 Oban/diskfull used `--stuck-ms 6000` (Lifeline rescue_after 6 s): 4/15 concurrent; 10 s 0/4; 60 s 0/14.
+Debug reruns (adapter CHAOS_DEBUG=1 telemetry: START rows with attempt/attempted_at, engine + Lifeline events):
+the fetch query is built during the fill with `attempted_at: utc_now()` (client time) but executes only after the disk
+frees, so a job starts with attempted_at ~5 s old; Lifeline rescues it ~1.5 s into its first run and another worker
+starts it again. Documented Lifeline caveat; reachable only when a fetch stalls for about rescue_after (default 60 min).
+Harness setting, not reported upstream. Reproduce with CHAOS_DEBUG=1 (adapter trace on worker stderr, Postgres log per fill).
