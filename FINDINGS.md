@@ -558,3 +558,22 @@ Steady v1 (5 trials) invalid: B served the same queue and ran the jobs itself; m
 ### asynq GT-fix prototype (ExtendLease ZADD XX GT; 2026-12-17 17:12-17:17, 0 sleep/wake)
 +90 s x3: max 2 starts per task (8 starts / 4 tasks each trial) vs 3-4 (12-15) unpatched; control 1 start each.
 GT stops the repeat loop; one concurrent duplicate per task remains (needs a single clock, e.g. Redis TIME, for full fix).
+
+## 2026-12-17 Dramatiq 2.2.1 RedisBroker: clock skew -> live messages requeued and run twice (v2, clean logging)
+Setup: worker A true clock, 4 messages; worker B (libfaketime) 5 s later. heartbeat_timeout 60 s. 0 sleep events (pmset), caffeinate on.
+- Forced maintenance (chance 1e6): +90 3/3 trials, +75 2/2 -> every task (20/20) started twice, both copies ran concurrently (A + B). +45 0/2, +0 0/2.
+- Default maintenance chance (1000/1e6): +90 1/3 trials (4/4 tasks re-run concurrently, B took them ~5 min in); +0 control 0/1.
+- Validation control 4/4/0. v1 (interleaved print) runs archived as invalid in results/v1-interleaved-logs/.
+Threshold sits between 45 and 75 s, consistent with heartbeat_timeout=60 s. Mechanism: dispatch.lua takes heartbeat ts from the client clock.
+- Fix check (19:05–19:09, 0 sleep events): dispatch.lua using redis TIME instead of ARGV[2] -> +90 0/3 trials, +75 0/2 (0/20 msgs run twice), +0 ctrl clean. Extra unfixed: +75 3/3 total, +45 0/3 total. Master f9fa7da same code as 2.2.1. Issue draft: experiments/clock-skew-dramatiq/ISSUE-DRAFT.md (not posted).
+
+## 2026-12-18: Celery preset, acks_late with visibility_timeout unset (action.yml end-to-end check)
+Local run of the action's preset step (fresh venv, `pip install .`, toy app: `task_acks_late=True`,
+`task_reject_on_worker_lost=True`, nothing else set), Celery 5.6.3, kombu 5.6.2, Redis, one seed each:
+- unset visibility_timeout (kombu default 3600 s), default drain: kill lost 7/100, broker-restart 12/100.
+- unset, `--drain 240`: kill lost 8/100, broker-restart 12/100, **0 redelivered**: a longer drain does not help.
+- `visibility_timeout=30`, `--drain 240`: kill 0 lost (2 redelivered), broker-restart 0 lost (4 dup_complete).
+Reading: unacked messages come back only after visibility_timeout, so with the default they are held for up to 1 h,
+not lost. Not a Celery bug (documented). Tool fix: the old advice ("sweep ~100 s whatever visibility_timeout is")
+was wrong for this case; qadvice now splits on visibility_timeout (<=300 s: drain hint; unset/long: set it).
+Data: `data/celery-unset-vt-2026-12-18.tar.gz`. Action itself: install, run, JSON + JUnit, exit code all work.

@@ -4,6 +4,14 @@ Only things measured in this repo are here; every rule names where (FINDINGS.md 
 Rules are matched on (preset, fault, anomaly, observed settings). If a case is not measured, there is no rule.
 """
 
+
+
+def _short_vt(s):
+    """visibility_timeout set and short enough that unacked messages return within a run's drain."""
+    v = s.get("visibility_timeout")
+    return isinstance(v, (int, float)) and v <= 300
+
+
 # anomaly names are the ones check uses: lost, dup_unexplained, concurrent, dup_complete
 RULES = [
     dict(preset="celery", faults=("kill",), anomaly="lost",
@@ -12,10 +20,18 @@ RULES = [
               "when the task starts, so a killed worker loses its tasks (FINDINGS 2026-11-25, Celery 5.4.0).",
          source="FINDINGS.md 2026-11-25"),
     dict(preset="celery", faults=("kill",), anomaly="lost",
-         when=lambda s, b: bool(s.get("task_acks_late")) and b == "redis",
+         when=lambda s, b: bool(s.get("task_acks_late")) and b == "redis" and _short_vt(s),
          text="acks_late is on, so this may be a late redelivery, not a loss: kombu 5.6.2 sweeps unacked messages "
-              "about every 100 s whatever visibility_timeout is. Re-run with a longer --drain before concluding.",
+              "about every 100 s even with a short visibility_timeout. Re-run with a longer --drain before concluding.",
          source="FINDINGS.md 2026-11-26 (Celery restore delay)"),
+    dict(preset="celery", faults=("kill", "broker-restart"), anomaly="lost",
+         when=lambda s, b: bool(s.get("task_acks_late")) and b == "redis" and not _short_vt(s),
+         text="Probably held back, not lost: with acks_late on Redis, unacked messages come back only after "
+              "visibility_timeout, and it is unset or long here (kombu default 3600 s), so a longer --drain will not "
+              "help. Set broker_transport_options={'visibility_timeout': N} a little above your longest task. "
+              "Measured: Celery 5.6.3 / kombu 5.6.2, unset: kill lost 8 of 100, broker-restart 12 of 100 (240 s "
+              "drain, 0 redelivered); 30 s: 0 lost on both (FINDINGS 2026-12-18, one seed each).",
+         source="FINDINGS.md 2026-12-18 (unset visibility_timeout)"),
     dict(preset="celery", faults=("term",), anomaly="lost",
          when=lambda s, b: not s.get("task_acks_late"),
          text="Set task_acks_late=True and task_reject_on_worker_lost=True. A graceful shutdown (SIGTERM) that "
