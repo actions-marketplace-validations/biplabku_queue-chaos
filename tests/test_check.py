@@ -69,9 +69,18 @@ class AdviceTests(unittest.TestCase):
         self.assertIn("task_reject_on_worker_lost=True", out[0])
 
     def test_celery_lost_with_acks_late_is_redelivery_hint_only_on_redis(self):
-        s = {"task_acks_late": True}
-        self.assertIn("drain", qadvice.advise("celery", "kill", {"lost"}, s, "redis")[0])
+        s = {"task_acks_late": True, "visibility_timeout": 30}
+        self.assertIn("Re-run with a longer --drain", qadvice.advise("celery", "kill", {"lost"}, s, "redis")[0])
         self.assertEqual(qadvice.advise("celery", "kill", {"lost"}, s, "rabbitmq"), [])
+
+    def test_celery_lost_with_unset_visibility_timeout(self):
+        for vt in (None, 3600):
+            s = {"task_acks_late": True, "visibility_timeout": vt}
+            for fault in ("kill", "broker-restart"):
+                out = qadvice.advise("celery", fault, {"lost"}, s, "redis")
+                self.assertEqual(len(out), 1)
+                self.assertIn("broker_transport_options", out[0])
+        self.assertEqual(qadvice.advise("celery", "kill", {"lost"}, {"task_acks_late": True}, "rabbitmq"), [])
 
     def test_celery_lost_on_term_without_acks_late(self):
         out = qadvice.advise("celery", "term", {"lost"}, {"task_acks_late": False}, "redis")

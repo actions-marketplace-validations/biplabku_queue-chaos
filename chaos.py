@@ -375,6 +375,10 @@ class Run:
             else:
                 st = sh("docker", "inspect", "-f", "{{.RestartCount}} {{.State.StartedAt}}", cname, check=False).stdout.strip()
                 print(f"diskfull: postgres ready again ({st})", file=sys.stderr)
+            if os.environ.get("CHAOS_DEBUG") == "1":  # triage: keep the server log around each fill
+                with open(f"{self.a.out}/postgres-server.log", "a") as lf:
+                    lf.write(f"--- after DISK_FREE {now_ms()}\n")
+                    subprocess.run(["docker", "logs", "--tail", "60", cname], stdout=lf, stderr=subprocess.STDOUT)
         self.faults_injected += 1
 
     def safe_inject(self, cname):

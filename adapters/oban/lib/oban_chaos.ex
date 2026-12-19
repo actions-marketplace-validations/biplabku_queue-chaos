@@ -22,8 +22,9 @@ defmodule ObanChaos.Job do
   def backoff(_job), do: 1
 
   @impl true
-  def perform(%Oban.Job{args: %{"id" => id, "ms" => ms}}) do
+  def perform(%Oban.Job{args: %{"id" => id, "ms" => ms}} = job) do
     ObanChaos.emit("START", id)
+    ObanChaos.trace("START_ROW #{id} oban_id=#{job.id} attempt=#{job.attempt} attempted_at=#{job.attempted_at} by=#{inspect(job.attempted_by)}")
     pe = String.to_integer(System.get_env("CHAOS_POISON_EVERY") || "0")
 
     if pe > 1 and rem(id, pe) == pe - 2 do
@@ -45,6 +46,7 @@ defmodule ObanChaos.Application do
   def start(_type, _args) do
     Application.put_env(:oban_chaos, ObanChaos.Repo, url: System.fetch_env!("CHAOS_URL"), pool_size: 10, log: false)
     {:ok, sup} = Supervisor.start_link([ObanChaos.Repo], strategy: :one_for_one, name: ObanChaos.Sup)
+    ObanChaos.attach_debug()
     ObanChaos.migrate(0)
     {:ok, _} = Supervisor.start_child(sup, {Oban, ObanChaos.oban_opts(Application.get_env(:oban_chaos, :role))})
     {:ok, sup}
@@ -57,6 +59,47 @@ defmodule ObanChaos do
     # write straight to fd 1 (no group-leader buffering) so a SIGKILL right after END keeps the line
     # the port is opened by the long-lived main process (a port closes when its owner exits)
     Port.command(:persistent_term.get(:chaos_out), line)
+  end
+
+  # CHAOS_DEBUG=1: triage log on stderr (worker-<id>.stderr); the START/END protocol on stdout is unchanged.
+  def trace(msg) do
+    if System.get_env("CHAOS_DEBUG") == "1",
+      do: IO.binwrite(:standard_error, "DBG #{System.os_time(:millisecond)} #{System.get_env("CHAOS_WORKER_ID", "")} #{msg}\n")
+  end
+
+  # rescue/stage results are plain maps (id, queue, state), fetch results are Job structs
+  defp ids(jobs) when is_list(jobs),
+    do: Enum.map(jobs, fn j -> {get_in(Map.get(j, :args) || %{}, ["id"]), Map.get(j, :id), Map.get(j, :state), Map.get(j, :attempt)} end)
+  defp ids(_), do: []
+
+  def attach_debug do
+    if System.get_env("CHAOS_DEBUG") == "1" do
+      engine = for op <- ~w(complete_job error_job fetch_jobs rescue_jobs stage_jobs snooze_job cancel_job)a,
+                   kind <- [:stop, :exception], do: [:oban, :engine, op, kind]
+      events = engine ++ [[:oban, :plugin, :stop], [:oban, :plugin, :exception], [:oban, :job, :exception]]
+      :telemetry.attach_many("chaos-debug", events, &__MODULE__.on_event/4, nil)
+    end
+  end
+
+  def on_event([:oban, :engine, op, kind], _m, meta, _) do
+    job = meta[:job]
+    jid = if job, do: "#{job.args["id"]}/#{job.id} state=#{job.state}", else: ""
+    jobs = if op in [:fetch_jobs, :rescue_jobs, :stage_jobs], do: " jobs=#{inspect(ids(meta[:jobs] || meta[:result]))}", else: ""
+    err = if kind == :exception, do: " err=#{inspect(meta[:reason]) |> String.slice(0, 200)}", else: ""
+    if op not in [:fetch_jobs, :rescue_jobs, :stage_jobs] or jobs != " jobs=[]" or kind == :exception,
+      do: trace("ENGINE #{op} #{kind} #{jid}#{jobs}#{err}")
+  end
+
+  def on_event([:oban, :plugin, kind], _m, meta, _) do
+    if meta[:plugin] == Oban.Plugins.Lifeline do
+      r = ids(meta[:rescued_jobs]); d = ids(meta[:discarded_jobs])
+      if kind == :exception or r != [] or d != [],
+        do: trace("LIFELINE #{kind} rescued=#{inspect(r)} discarded=#{inspect(d)} err=#{inspect(meta[:error])}")
+    end
+  end
+
+  def on_event([:oban, :job, :exception], _m, meta, _) do
+    trace("JOB_EXC #{meta.job.args["id"]}/#{meta.job.id} kind=#{meta[:kind]} state=#{meta[:state]} reason=#{inspect(meta[:reason]) |> String.slice(0, 200)}")
   end
 
   defp env_int(k, d), do: String.to_integer(System.get_env(k, Integer.to_string(d)))
